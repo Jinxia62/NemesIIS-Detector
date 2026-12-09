@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 NemesIIS 检测平台 - 本地 Web UI 服务端
 仅使用 Python 标准库：http.server 提供静态页面与 JSON/NDJSON 流式 API，
@@ -21,7 +20,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(BASE, "ui")
 sys.path.insert(0, BASE)
 
-from core import fingerprint, hostcheck, loghunt, payload as pl, report, chain, rce  # noqa: E402
+from core import fingerprint, hostcheck, loghunt, payload as pl, report, chain, rce
 
 APP_NAME = "NemesIIS 检测平台"
 APP_VER = "2.0"
@@ -47,6 +46,18 @@ MIME = {
     ".woff2": "font/woff2",
 }
 
+def _mask_host(name):
+    """主机名脱敏：默认只显示前缀，导出报告时不带出完整机器名。
+
+    需要完整主机名时设置环境变量 NEMESIIS_SHOW_HOST=1。
+    """
+    if not name or name == "-":
+        return "-"
+    if os.environ.get("NEMESIIS_SHOW_HOST") == "1":
+        return name
+    if len(name) <= 6:
+        return name[:2] + "***"
+    return name[:6] + "***"
 
 def lab_probe(ports=(8080, 8081, 8082)):
     """探测本机验证实例在线状态"""
@@ -64,14 +75,12 @@ def lab_probe(ports=(8080, 8081, 8082)):
                     "url": "http://127.0.0.1:%d" % port, "online": online})
     return out
 
-
 def _decode_body(raw):
     """原始响应解码：优先 UTF-8（保证中文回显可读），否则按 latin-1 保真。"""
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
         return raw.decode("latin-1", "ignore")
-
 
 def _open_path(path):
     """后台线程里调起系统打开，避免 ShellExecute 阻塞 HTTP 响应"""
@@ -83,17 +92,15 @@ def _open_path(path):
         except Exception:
             pass
 
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "NemesIIS/" + APP_VER
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # 默认静默，设 NEMESIIS_DEBUG=1 开日志
+    def log_message(self, fmt, *args):
         if os.environ.get("NEMESIIS_DEBUG"):
             sys.stdout.write("[http] " + (fmt % args) + "\n")
             sys.stdout.flush()
 
-    # ------------------------------------------------------------ 基础
     def _send(self, code, body=b"", ctype="application/json; charset=utf-8"):
         if isinstance(body, str):
             body = body.encode("utf-8")
@@ -128,7 +135,6 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return self.headers.get("X-Nemesis-Token") == TOKEN
 
-    # ------------------------------------------------------------ 流式
     def _stream_open(self):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -146,7 +152,6 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"0\r\n\r\n")
         self.wfile.flush()
 
-    # ------------------------------------------------------------ 路由
     def do_GET(self):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
@@ -162,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "app": APP_NAME,
                 "ver": APP_VER,
-                "host": os.environ.get("COMPUTERNAME", "-"),
+                "host": _mask_host(os.environ.get("COMPUTERNAME", "-")),
                 "os": hostcheck.os_info(),
                 "base": BASE,
                 "lab": lab_probe(),
@@ -193,8 +198,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        # 必须在入口一次性读干净请求体：否则 keep-alive 连接上残留的 body
-        # 会被当成下一个请求的起始字节，解析出 "{}GET" 这类非法方法
         self._data = self._body()
         if not self._auth_ok():
             return self._json({"ok": False, "error": "token invalid"}, 403)
@@ -218,7 +221,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "lab": lab_probe()})
         return self._json({"ok": False, "error": "not found"}, 404)
 
-    # ------------------------------------------------------------ 静态
     def _serve_file(self, rel, page=""):
         rel = rel.replace("\\", "/").lstrip("/")
         target = os.path.normpath(os.path.join(UI_DIR, rel))
@@ -235,7 +237,6 @@ class Handler(BaseHTTPRequestHandler):
             data = text.encode("utf-8")
         self._send(200, data, MIME.get(ext, "application/octet-stream"))
 
-    # ------------------------------------------------------------ API
     def api_scan(self):
         body = self._data
         targets = [t.strip() for t in body.get("targets", []) if str(t).strip()]
@@ -290,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         page = str(body.get("page", "") or "probe.aspx").strip().lstrip("/")
         try:
             result = chain.run(target, timeout, page=page)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._json({"ok": False, "error": str(exc)}, 500)
         STATE["chain"] = result
         return self._json({"ok": True, "result": result})
@@ -427,7 +428,7 @@ class Handler(BaseHTTPRequestHandler):
         started = time.monotonic()
         try:
             ok, out, meta = rce.execute(target, cmd, page=page, timeout=timeout)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._json({"ok": False, "error": str(exc),
                                "trace": traceback.format_exc()}, 500)
         elapsed = time.monotonic() - started
@@ -525,7 +526,6 @@ class Handler(BaseHTTPRequestHandler):
         threading.Thread(target=_open_path, args=(path,), daemon=True).start()
         return self._json({"ok": True})
 
-
 def pick_port(start=18765, tries=40):
     for p in range(start, start + tries):
         try:
@@ -535,7 +535,6 @@ def pick_port(start=18765, tries=40):
         except OSError:
             continue
     raise SystemExit("没有可用端口")
-
 
 def find_edge():
     cands = [
@@ -547,7 +546,6 @@ def find_edge():
         if os.path.isfile(c):
             return c
     return None
-
 
 def main():
     import argparse
@@ -605,7 +603,6 @@ def main():
     except KeyboardInterrupt:
         print("\n已退出")
         srv.shutdown()
-
 
 if __name__ == "__main__":
     main()
