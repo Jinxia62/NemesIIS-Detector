@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """IIS W3C 访问日志与 HTTP.sys(HTTPERR) 日志的 NemesIIS 攻击痕迹狩猎。"""
 
 import bz2
@@ -9,7 +8,6 @@ import re
 import zipfile
 from urllib.parse import unquote
 
-# (等级, 规则名, 正则, 是否对原文匹配)
 RULES = [
     ("高危", "VB.NET 指令闭合注入", r'[\u201c\u201d\uff02\x93\x94"]\s*,\s*[0-9\uff10-\uff19]+\s*\)', False),
     ("高危", "VB.NET 代码片段", r'(?i)(#(?:if|const|endif)\b|shared\s+sub\s+new|httpcontext\.current|createobject\(|wscript\.shell)', False),
@@ -24,13 +22,11 @@ RULES = [
 
 LOG_EXT = (".log", ".txt", ".log.gz", ".log.bz2", ".txt.gz", ".txt.bz2")
 
-
 def decode_twice(text):
     try:
         return unquote(unquote(text))
     except Exception:
         return text
-
 
 def _iter_lines(path):
     lower = path.lower()
@@ -54,7 +50,6 @@ def _iter_lines(path):
     except OSError:
         return
 
-
 def _collect_files(roots):
     files = []
     for root in roots:
@@ -68,7 +63,6 @@ def _collect_files(roots):
                 if name.lower().endswith(LOG_EXT):
                     files.append(os.path.join(dirpath, name))
     return files
-
 
 def parse_w3c(path, max_lines=2_000_000):
     """解析 W3C 扩展日志格式（IIS 与 HTTPERR 均为该格式）。"""
@@ -107,7 +101,6 @@ def parse_w3c(path, max_lines=2_000_000):
             "file": os.path.basename(path),
         }
 
-
 def match_uri(uri):
     """返回命中的规则列表 [(等级, 规则名)]。"""
     hits = []
@@ -122,7 +115,6 @@ def match_uri(uri):
     if len(uri) > 260:
         hits.append(("低危", "超长请求路径(>260)"))
     return hits
-
 
 def hunt(roots, progress=None):
     """扫描日志目录，返回 (findings, stats)。"""
