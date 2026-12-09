@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
 """检测结果 HTML 报告生成。"""
 
 import html
 import os
 import time
 
-
 def _e(text):
     return html.escape(str(text if text is not None else "-").replace("\r\n", "\n").replace("\r", "\n"))
-
 
 CSS = """
 :root{--bg:#f6f7f7;--panel:#ffffff;--panel2:#fafbfb;--line:#e6e8e8;--text:#14181a;
@@ -59,11 +56,9 @@ padding:1px 7px;margin:2px 4px 2px 0;font-size:11px;color:#5d6664}
 @media print{body{background:#fff}.wrap{padding:0}}
 """
 
-
 def _level_class(text):
     return {"高危": "high", "中危": "medium", "低危": "low",
             "ok": "ok", "warn": "warn", "bad": "bad", "info": ""}.get(text, "")
-
 
 def build(scan_results, poc_result, host_result, log_findings, log_stats, out_path,
           chain_result=None):
@@ -72,7 +67,6 @@ def build(scan_results, poc_result, host_result, log_findings, log_stats, out_pa
     exposed = sum(1 for r in scan_results if r["verdict"] == "LIKELY_EXPOSED")
     core = sum(1 for r in scan_results if r["verdict"] == "ASPNET_CORE")
 
-    # 目标排查表
     scan_rows = "".join(
         "<tr><td class='mono'>%s</td><td class='%s'>%s</td><td class='mono'>%s</td>"
         "<td class='mono'>%s</td><td>%s</td><td>%s</td></tr>" % (
@@ -82,7 +76,6 @@ def build(scan_results, poc_result, host_result, log_findings, log_stats, out_pa
             _e(r["status"]), _e(r["elapsed"]))
         for r in scan_results) or "<tr><td colspan='6' class='low'>无目标扫描记录</td></tr>"
 
-    # PoC 区块
     if poc_result:
         verdict = poc_result.get("verdict", "未验证")
         cls = "bad" if verdict == "已验证（可执行代码）" else ("ok" if verdict in ("不受影响（400 拒绝）",) else "warn")
@@ -124,7 +117,6 @@ def build(scan_results, poc_result, host_result, log_findings, log_stats, out_pa
         else:
             poc_html = "<p class='low'>未执行 PoC 验证。</p>"
 
-    # 分层验证（L2 路径穿越 / L3 代码注入）
     if chain_result:
         l2 = chain_result.get("level2_traversal") or {}
         l3 = chain_result.get("level3_injection") or {}
@@ -166,7 +158,6 @@ def build(scan_results, poc_result, host_result, log_findings, log_stats, out_pa
     else:
         chain_html = ""
 
-    # 主机核查
     if host_result:
         host_rows = "".join(
             "<tr><td>%s</td><td class='%s'>%s</td><td class='mono'>%s</td></tr>" % (
@@ -191,7 +182,6 @@ def build(scan_results, poc_result, host_result, log_findings, log_stats, out_pa
     else:
         host_html = "<p class='low'>未执行本机核查。</p>"
 
-    # 日志
     if log_findings:
         log_rows = "".join(
             "<tr><td class='mono'>%s</td><td class='mono'>%s</td><td>%s</td><td class='%s'>%s</td>"
@@ -254,7 +244,8 @@ VB.NET 代码生成器未转义页面物理路径。</p>
 </section>
 
 <footer>本报告由「NemesIIS 漏洞检测与验证平台」生成，仅限已获授权的资产使用。
-数据来源：Microsoft MSRC、Searchlight Cyber、VulnCheck、Bitdefender、Unit 42、CISA/CERT-EU。</footer>
+数据来源：Microsoft MSRC、Searchlight Cyber、VulnCheck、Bitdefender、Unit 42、CISA/CERT-EU。
+<br>注意：本报告含本机主机名与 IIS 站点物理路径，对外发送前请先做脱敏处理。</footer>
 </div></body></html>""" % (CSS, now, time.strftime("%Y%m%d%H%M%S"), total, exposed, core,
                           log_stats.get("hits", 0), log_stats.get("high", 0),
                           scan_rows, poc_html, chain_html, host_html, log_html)
