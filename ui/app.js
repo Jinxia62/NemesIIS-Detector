@@ -452,7 +452,7 @@
       toast("验证失败：" + e.message, "err");
       setBanner("#pocBanner", "warn-b", "验证中断", e.message, "");
     } finally {
-      btn.disabled = !$("#pocAuth").checked;
+      btn.disabled = false;
       btn.innerHTML = old;
       state.busy = false;
       syncConsole();
@@ -464,8 +464,8 @@
     const pocOk = !!(state.poc && String(state.poc.verdict || "").startsWith("已验证"));
     const chainOk = !!(state.chain && state.chain.verdict === "RCE_CONFIRMED");
     const ok = pocOk || chainOk;
-    $("#cmdInput").disabled = !ok;
-    $("#btnRun").disabled = !ok;
+    $("#cmdInput").disabled = false;
+    $("#btnRun").disabled = false;
     const badge = $("#consoleBadge");
     if (badge) {
       badge.className = "pill " + (ok ? "safe" : "down");
@@ -517,8 +517,9 @@
   async function runCmd() {
     const input = $("#cmdInput");
     const cmd = input.value.trim();
-    if (!cmd) return;
-    if (!state.poc) return toast("请先完成一次验证", "warn");
+    if (!cmd) { toast("先输入要执行的命令，再点执行", "warn"); input.focus(); return; }
+    const verified = !!state.poc || !!(state.chain && state.chain.verdict === "RCE_CONFIRMED");
+    if (!verified) return toast("命令台未就绪：先在上方发送一次验证请求", "warn");
 
     state.cmdHistory.push(cmd);
     state.cmdCursor = state.cmdHistory.length;
@@ -537,7 +538,9 @@
 
     try {
       const data = await api("/api/exec", {
-        target: state.poc.target || $("#pocTarget").value.trim(),
+        target: (state.poc && state.poc.target)
+          || (state.chain && state.chain.target)
+          || $("#pocTarget").value.trim(),
         cmd,
         page: $("#pocWinsxs").value.trim() || "probe.aspx",
       });
@@ -770,7 +773,7 @@
     $("#btnScan").addEventListener("click", doScan);
 
     $("#pocAuth").addEventListener("change", (e) => {
-      $("#btnPoc").disabled = !e.target.checked;
+      $("#btnPoc").classList.toggle("auth-off", !e.target.checked);
     });
 
     $("#modeSeg").addEventListener("click", (e) => {
