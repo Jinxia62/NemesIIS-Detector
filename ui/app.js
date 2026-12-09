@@ -1,6 +1,3 @@
-/* ============================================================
-   NemesIIS 检测平台 · UI 2.0 前端
-   ============================================================ */
 (() => {
   "use strict";
 
@@ -40,7 +37,6 @@
     UNKNOWN: ["down", "未知"],
   };
 
-  /* ---------------------------------------------------------- 基础 */
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -81,7 +77,6 @@
     throw new Error(data.error || "info failed");
   }
 
-  /* 恢复上次会话在进程内的结果 */
   async function restore() {
     try {
       const res = await fetch("/api/state", { headers: { "X-Nemesis-Token": TOKEN } });
@@ -144,7 +139,7 @@
       }
       syncConsole();
       refreshReportStats();
-    } catch (e) { /* 忽略 */ }
+    } catch (e) {  }
   }
 
   async function stream(path, body, handler) {
@@ -213,7 +208,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- 高亮 */
   function hlHttp(text) {
     if (!text) return "";
     const mark = (s) => s.replace(/NEMESIIS-RCE:[^\s<]*/g, '<span class="s">$&</span>');
@@ -229,7 +223,6 @@
     }).join("\n");
   }
 
-  /* ---------------------------------------------------------- 导航 */
   function markSteps() {
     const done = {
       scan: state.scan.length > 0,
@@ -256,7 +249,6 @@
     if (page === "report") refreshReportStats();
   }
 
-  /* ---------------------------------------------------------- 顶栏 */
   function renderLab(lab) {
     const box = $("#labChips");
     box.innerHTML = "";
@@ -292,10 +284,9 @@
         renderLab(data.lab);
         state.info.lab = data.lab;
       }
-    } catch (e) { /* 忽略 */ }
+    } catch (e) {  }
   }
 
-  /* ---------------------------------------------------------- 排查 */
   function scanRow(row) {
     const [cls, label] = VERDICT[row.verdict] || VERDICT.UNKNOWN;
     const asp = row.aspnet_version && row.aspnet_version !== "-"
@@ -364,7 +355,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- PoC */
   function traceRow(idx, total, name, code) {
     const box = $("#pocTrace");
     const empty = box.querySelector(".trace-empty");
@@ -470,7 +460,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- 命令台 */
   function syncConsole() {
     const pocOk = !!(state.poc && String(state.poc.verdict || "").startsWith("已验证"));
     const chainOk = !!(state.chain && state.chain.verdict === "RCE_CONFIRMED");
@@ -573,7 +562,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- 主机 */
   async function doHost() {
     const btn = $("#btnHost");
     btn.disabled = true;
@@ -633,7 +621,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- 日志 */
   function levelPill(level) {
     const map = { 高危: "hot", 中危: "med", 低危: "low" };
     return `<span class="pill ${map[level] || "low"}">${esc(level)}</span>`;
@@ -703,7 +690,6 @@
     body.appendChild(frag);
   }
 
-  /* ---------------------------------------------------------- 报告 */
   function toneStat(el, tone) {
     if (!el) return;
     const box = el.closest(".stat");
@@ -760,7 +746,6 @@
     }
   }
 
-  /* ---------------------------------------------------------- 绑定 */
   function bind() {
     $("#nav").addEventListener("click", (e) => {
       const b = e.target.closest(".step");
@@ -848,7 +833,6 @@
     });
   }
 
-  /* ---------------------------------------------------------- 启动 */
   async function boot() {
     bind();
     try {
