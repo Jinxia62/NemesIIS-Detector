@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """远程指纹识别：判断目标是否为 IIS + ASP.NET(.NET Framework) 站点。"""
 
 import re
@@ -15,10 +14,8 @@ VERDICTS = {
     "BLOCKED": ("被拦截", "请求被 WAF/CDN 拦截，指纹不可信"),
 }
 
-
 def _headers_text(resp):
     return {k.lower(): v for k, v in resp["headers"]}
-
 
 def probe(url, timeout=8.0, verify_tls=False):
     """对单个目标做两轮普通 GET，返回指纹与判定。"""
@@ -70,7 +67,6 @@ def probe(url, timeout=8.0, verify_tls=False):
     has_fw_aspnet = (aspver not in ("-", "")) or ("asp.net" in powered and not is_core)
     session_cookie = "asp.net_sessionid" in cookie_names.lower()
 
-    # 第二轮：请求一个不存在的 .aspx，若站点回详细错误页，可读出 ASP.NET 运行时版本
     try:
         host, port, tls, raw = build_request(url, "/a%22b.aspx")
         r2 = parse_response(send_raw(host, port, tls, raw, timeout, verify_tls))
@@ -101,7 +97,6 @@ def probe(url, timeout=8.0, verify_tls=False):
     if result["runtime"] != "-":
         result["note"] += "；详细错误页/响应头显示 ASP.NET 版本 %s" % result["runtime"]
     return result
-
 
 def fingerprint_rows(res):
     """把探测结果转成 UI 表格行。"""
