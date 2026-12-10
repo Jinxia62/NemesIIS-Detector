@@ -75,6 +75,14 @@ $env:NEMESIIS_TOKEN="mytoken"; python server.py
 NEMESIIS_TOKEN=mytoken python server.py
 ```
 
+界面与报告中显示的主机名默认脱敏（只保留前六位）。需要完整主机名时：
+
+```bash
+$env:NEMESIIS_SHOW_HOST="1"; python server.py
+```
+
+导出的报告会包含本机主机名与 IIS 站点物理路径，对外发送前请自行处理。
+
 ---
 
 ## 目标侧准备
