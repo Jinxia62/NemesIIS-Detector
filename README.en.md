@@ -155,11 +155,15 @@ Compile error reference:
 
 ## Changelog
 
+**v2.2.2**
+
+- Fixed duplicated output. The target renders the injected code twice, so long-output commands such as `ipconfig`, `systeminfo`, and `tasklist` used to return both copies. The old logic folded on "two halves have equal lines", but blank-line counts between copies differ and `systeminfo` values (free memory, uptime) change per run, so they never match. It now normalizes whitespace and locates the split via the second occurrence of a leading signature string.
+- `dir`, `ver`, `set`, `cd` and other cmd built-ins are now rejected before a request is sent, with an explanation, instead of returning HTTP 500 after a round trip. `WScript.Shell.Exec` can only launch executables; wrapping via `"cmd" & Chr(47) & "c dir"` was tried and abandoned because `&` breaks the injected file-name structure and HTTP.sys answers 400 outright.
+
 **v2.2.1**
 
 - Fixed a null-pointer in the command console on the "verify first, then execute" path: with `state.poc` null, reading `state.poc.target` threw and the UI showed "ready" while execution returned `Cannot read properties of null`. Target resolution now falls back `state.poc` → `state.chain` → input field.
 - The console and verify button no longer block silently via `disabled`; clicking now yields an explicit message for missing authorization, missing verification, or an empty command.
-- Documented console boundaries: one command per request, no `|` pipes (they break the path structure and return 404), no `/` slashes (use `Chr(47)`), and cmd built-ins (`ver`, `set`) cannot run through `WScript.Shell.Exec`.
 
 ---
 
