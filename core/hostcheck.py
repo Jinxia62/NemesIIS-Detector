@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """本机（Windows / Windows Server）补丁与暴露面核查。
 
 判定依据：System.Web.dll 的文件版本是否达到微软 2026-12-08 更新后的修复基线，
@@ -6,13 +5,12 @@
 """
 
 import ctypes
-import ctypes.wintypes  # noqa: F401
+import ctypes.wintypes
 import os
 import platform
 import winreg
 import xml.etree.ElementTree as ET
 
-# (分支) -> 修复基线（System.Web.dll 文件版本）
 FIXED_BASE = {
     "3.5": (2, 0, 50727, 9192),
     "3.5_s2019": (2, 0, 50727, 9077),
@@ -32,9 +30,6 @@ VERDICT_TEXT = {
     "UNKNOWN": ("无法判定", "warn"),
 }
 
-
-# ---------------------------------------------------------------- 文件版本
-
 class _VS_FIXEDFILEINFO(ctypes.Structure):
     _fields_ = [
         ("dwSignature", ctypes.c_uint32),
@@ -51,7 +46,6 @@ class _VS_FIXEDFILEINFO(ctypes.Structure):
         ("dwFileDateMS", ctypes.c_uint32),
         ("dwFileDateLS", ctypes.c_uint32),
     ]
-
 
 def file_version(path):
     """读取 PE 文件版本，返回四元组；失败返回 None。"""
@@ -75,7 +69,6 @@ def file_version(path):
     except Exception:
         return None
 
-
 def _reg(path, name, root=winreg.HKEY_LOCAL_MACHINE):
     try:
         with winreg.OpenKey(root, path, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
@@ -83,14 +76,12 @@ def _reg(path, name, root=winreg.HKEY_LOCAL_MACHINE):
     except OSError:
         return None
 
-
 def _reg_exists(path, root=winreg.HKEY_LOCAL_MACHINE):
     try:
         with winreg.OpenKey(root, path, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY):
             return True
     except OSError:
         return False
-
 
 def os_info():
     windir = os.environ.get("WINDIR", r"C:\Windows")
@@ -105,7 +96,6 @@ def os_info():
     return {"name": name, "edition": edition, "display": display,
             "build": build_int, "build_str": str(build), "ubr": ubr,
             "label": label, "windir": windir}
-
 
 def branch_for(version, os_build):
     """根据 System.Web.dll 版本判断属于哪条修复基线。"""
@@ -125,7 +115,6 @@ def branch_for(version, os_build):
             return "4.6-4.7"
     return None
 
-
 def system_web_copies(windir):
     """枚举 System.Web.dll 副本，并区分"会被加载"与"仅作组件仓存储"。"""
     rel = [
@@ -144,7 +133,6 @@ def system_web_copies(windir):
         ver = file_version(p)
         if ver:
             out.append({"path": p, "version": ver, "kind": kind})
-    # WinSxS 里的历史版本不会被 IIS 加载，单独归类，避免误判为"未打补丁"
     winsxs = os.path.join(windir, "WinSxS")
     if os.path.isdir(winsxs):
         try:
@@ -160,11 +148,9 @@ def system_web_copies(windir):
             pass
     return out
 
-
 def iis_installed():
     major = _reg(r"SOFTWARE\Microsoft\InetStp", "MajorVersion")
     return bool(major)
-
 
 def aspnet_enabled(windir):
     cands = [
@@ -174,7 +160,6 @@ def aspnet_enabled(windir):
         os.path.join(windir, r"Microsoft.NET\Framework\v2.0.50727\aspnet_filter.dll"),
     ]
     return any(os.path.isfile(p) for p in cands)
-
 
 def pending_reboot():
     checks = [
@@ -188,7 +173,6 @@ def pending_reboot():
     if val:
         return True, "PendingFileRenameOperations"
     return False, ""
-
 
 def iis_sites(windir):
     """解析 applicationHost.config，列出站点、物理路径与 targetFramework / 默认语言。"""
@@ -233,7 +217,6 @@ def iis_sites(windir):
         sites.append(info)
     return sites
 
-
 def check_host():
     """执行完整本机核查，返回结构化结果。"""
     info = os_info()
@@ -254,7 +237,6 @@ def check_host():
     copies = system_web_copies(windir)
     active_raw = [c for c in copies if c["kind"] in ("framework", "gac")]
     winsxs = [c for c in copies if c["kind"] == "winsxs"]
-    # 同一版本可能同时存在于 Framework64 与 Framework，合并为一行展示
     merged = {}
     for c in active_raw:
         key = (c["version"], c["kind"])
@@ -347,7 +329,6 @@ def check_host():
         "pending_reboot": reboot,
         "verdict": verdict,
     }
-
 
 def _older_than_462(text):
     try:
