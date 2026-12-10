@@ -1,9 +1,3 @@
-/* ============================================================
-   NemesIIS 应急检测台 · UI 3.0（浅色版）
-   NEMES-IIS
-   设计语汇：白纸 + 细线 + 单色深青强调 + 序号化面板
-   ============================================================ */
-
 :root {
   --bg: #F6F7F7;
   --bg-2: #FFFFFF;
@@ -63,7 +57,6 @@ body::before {
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.24); background-clip: content-box; }
 
-/* ---------- 骨架 ---------- */
 .app {
   position: relative;
   z-index: 1;
@@ -72,7 +65,6 @@ body::before {
   height: 100vh;
 }
 
-/* ---------- 顶部品牌条 ---------- */
 .bar {
   display: flex;
   align-items: stretch;
@@ -117,7 +109,6 @@ body::before {
   color: #101516;
 }
 
-/* ---------- 流程步骤条 ---------- */
 .steps {
   display: flex;
   align-items: stretch;
@@ -166,7 +157,6 @@ body::before {
   flex-shrink: 0;
 }
 
-/* ---------- 实例胶囊 ---------- */
 .lab-chips { display: flex; gap: 6px; }
 .lab-chip {
   display: inline-flex; align-items: center; gap: 6px;
@@ -199,7 +189,6 @@ body::before {
 .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
 .dot.ok { background: var(--brand); }
 
-/* ---------- 主区 ---------- */
 .main {
   flex: 1;
   min-height: 0;
@@ -243,7 +232,6 @@ body::before {
   border: 1px solid #CFEAE0;
 }
 
-/* ---------- 舞台 ---------- */
 .stage {
   flex: 1;
   min-height: 0;
@@ -258,7 +246,6 @@ body::before {
   to { opacity: 1; transform: none; }
 }
 
-/* ---------- 面板（卡片） ---------- */
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -271,7 +258,7 @@ body::before {
 }
 .card:hover { border-color: var(--line-2); }
 .card.flush { padding: 0; overflow: hidden; }
-/* 表单列：内容撑满高度，动作按钮吸底 */
+
 .card.form-col { display: flex; flex-direction: column; }
 .card.form-col > textarea.input { flex: 1; min-height: 128px; }
 .card.form-col > .btn.block { margin-top: auto; }
@@ -294,7 +281,7 @@ body::before {
   align-items: center;
   gap: 8px;
 }
-/* 序号化：每个面板自动编号 */
+
 .card-head h2::before {
   counter-increment: panel;
   content: counter(panel, decimal-leading-zero);
@@ -323,7 +310,6 @@ body::before {
 .row.gap { gap: 8px; }
 .mt { margin-top: 8px; }
 
-/* ---------- 表单 ---------- */
 .field { margin-bottom: 12px; }
 .field > label {
   display: block;
@@ -410,7 +396,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
   transform: rotate(45deg);
 }
 
-/* ---------- 按钮 ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   height: 34px;
@@ -446,7 +431,7 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
   border-color: var(--brand-2);
   box-shadow: 0 3px 10px rgba(15, 157, 120, 0.24);
 }
-/* 危险动作走描边，不铺满红块 */
+
 .btn-danger {
   background: #FFFFFF;
   border-color: #EFC9C7;
@@ -473,7 +458,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
 .icon-btn:hover { background: #F1F4F3; color: var(--brand-2); }
 .icon-btn svg { width: 14px; height: 14px; }
 
-/* ---------- 分段控件 ---------- */
 .segment {
   display: inline-flex;
   padding: 2px;
@@ -501,7 +485,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
 }
 
-/* ---------- 统计条 ---------- */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -544,7 +527,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
 .stat.safe .stat-v { color: #0B8563; }
 .stat.warn .stat-v { color: #8A5A00; }
 
-/* ---------- 表格 ---------- */
 .table-wrap { overflow: auto; max-height: 44vh; }
 .table-wrap.tall { max-height: 50vh; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
@@ -588,7 +570,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
   word-break: break-all;
 }
 
-/* ---------- 判定标记 ---------- */
 .pill {
   display: inline-flex; align-items: center; gap: 5px;
   height: 20px;
@@ -609,7 +590,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
 .pill.med { color: #8A5A00; background: #FEF7E8; border-color: #F1E2C0; }
 .pill.low { color: #6E7876; background: #F4F5F5; border-color: #E2E5E5; }
 
-/* ---------- 进度条 ---------- */
 .progress-bar { height: 2px; background: #EDF0EF; overflow: hidden; }
 .progress-bar i {
   display: block;
@@ -619,7 +599,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
   transition: width .3s ease;
 }
 
-/* ---------- 结论横幅 ---------- */
 .banner {
   display: flex; align-items: center; gap: 13px;
   padding: 13px 16px;
@@ -673,7 +652,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
 .banner.warn-b .banner-ico { background: #FBF1DE; color: #8A5A00; }
 .banner.warn-b .banner-t { color: #7A5000; }
 
-/* ---------- 探测轨迹 ---------- */
 .trace {
   max-height: 286px;
   overflow-y: auto;
@@ -722,7 +700,6 @@ textarea.input { min-height: 124px; resize: vertical; line-height: 1.7; }
 
 .table td.nw { white-space: nowrap; }
 
-/* ---------- 报文块 ---------- */
 pre.code {
   margin: 0;
   padding: 12px 14px 14px;
@@ -742,7 +719,6 @@ pre.code .h { color: #1F5FA8; }
 pre.code .s { color: #8A5A00; font-weight: 600; }
 pre.code .m { color: #14181A; font-weight: 600; }
 
-/* ---------- 键值面板 ---------- */
 .kv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
@@ -779,7 +755,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
 .kv-v.good { color: #0B8563; }
 .kv-v.warnv { color: #8A5A00; }
 
-/* ---------- 链接列表 ---------- */
 .links { list-style: none; margin: 0; padding: 0; }
 .links li {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -803,7 +778,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
 }
 .links span { font-size: 10.5px; color: var(--dim); text-align: right; flex-shrink: 0; }
 
-/* ---------- 报告完成 ---------- */
 .report-list {
   list-style: none;
   margin: 2px 0 15px;
@@ -841,7 +815,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
   word-break: break-all;
 }
 
-/* ---------- 状态栏 ---------- */
 .statusbar {
   display: flex; align-items: center; justify-content: space-between;
   gap: 16px;
@@ -855,7 +828,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
 }
 .sb-right { font-family: var(--mono); font-size: 10px; color: #A6AFAD; letter-spacing: 0.02em; }
 
-/* ---------- Toast ---------- */
 .toast-wrap {
   position: fixed;
   right: 20px; bottom: 42px;
@@ -881,7 +853,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(5px); } }
 
-/* ---------- 命令执行台 ---------- */
 .console-card { margin-top: 0; }
 .console-card.ready { border-color: #CDE5DC; box-shadow: 0 0 0 1px rgba(15, 157, 120, 0.05), var(--shadow); }
 .console-card .card-head h2 { white-space: nowrap; }
@@ -935,7 +906,6 @@ pre.code .m { color: #14181A; font-weight: 600; }
 .console-input .input { flex: 1; }
 .console-input .btn { flex-shrink: 0; }
 
-/* ---------- 响应式 ---------- */
 @media (max-width: 1180px) {
   .grid-2, .grid-2.reverse { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
