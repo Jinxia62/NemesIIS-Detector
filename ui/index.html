@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="token" content="__TOKEN__">
+<script>window.__PAGE__ = "__PAGE__";</script>
+<title>NemesIIS 应急检测台</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= 顶部品牌与流程 ================= -->
+  <header class="bar">
+    <div class="brand" title="NemesIIS 应急检测台">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6 4.2 6v6.1c0 4.6 3.3 8.3 7.8 9.3 4.5-1 7.8-4.7 7.8-9.3V6L12 2.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.7 12.1l2.5 2.5 4.2-4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="brand-txt">
+        <div class="brand-name">NEMES-IIS</div>
+        <div class="brand-prod">NemesIIS 应急检测台</div>
+      </div>
+    </div>
+    <nav id="nav" class="steps">
+      <button class="step active" data-page="scan">
+        <span class="no">01</span><span class="lb">排查</span>
+      </button>
+      <button class="step" data-page="poc">
+        <span class="no">02</span><span class="lb">验证</span>
+      </button>
+      <button class="step" data-page="host">
+        <span class="no">03</span><span class="lb">主机</span>
+      </button>
+      <button class="step" data-page="logs">
+        <span class="no">04</span><span class="lb">日志</span>
+      </button>
+      <button class="step" data-page="report">
+        <span class="no">05</span><span class="lb">报告</span>
+      </button>
+    </nav>
+    <div class="bar-right">
+      <div class="lab-chips" id="labChips"></div>
+      <div class="host-chip">
+        <span class="dot"></span>
+        <span id="hostName">本机</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= 主区 ================= -->
+  <main class="main">
+    <div class="page-head">
+      <h1 id="pageTitle">目标排查</h1>
+      <span class="tag tag-brand" id="cveTag">CVE-2026-142748</span>
+      <p id="pageSub" class="sub">批量识别 IIS + ASP.NET/.NET Framework 站点的暴露面</p>
+    </div>
+
+    <div class="stage">
+
+      <!-- ============ 排查 ============ -->
+      <section class="page active" id="page-scan">
+        <div class="grid-2">
+          <div class="card form-col">
+            <div class="card-head">
+              <h2>目标清单</h2>
+              <span class="hint">每行一个，支持 http(s)://、IP:端口、域名</span>
+            </div>
+            <textarea id="targets" class="input mono" spellcheck="false" placeholder="http://10.0.0.12
+https://exchange.corp.local
+192.168.1.20:8080"></textarea>
+            <div class="row gap">
+              <button class="btn btn-ghost sm" id="btnLabTargets">一键填入本机实例</button>
+              <button class="btn btn-ghost sm" id="btnClearTargets">清空</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>探测参数</h2></div>
+            <div class="field">
+              <label>并发线程</label>
+              <input id="workers" class="input" type="number" value="8" min="1" max="32">
+            </div>
+            <div class="field">
+              <label>超时（秒）</label>
+              <input id="timeout" class="input" type="number" value="8" min="2" max="60" step="1">
+            </div>
+            <div class="field switch-field">
+              <div>
+                <label>校验 TLS 证书</label>
+                <span class="hint">内网自签证书站点建议关闭</span>
+              </div>
+              <button class="switch" id="swVerify" role="switch" aria-checked="false"></button>
+            </div>
+            <button class="btn btn-primary block" id="btnScan">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.6-3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              开始排查
+            </button>
+          </div>
+        </div>
+
+        <div class="stats" id="scanStats">
+          <div class="stat"><div class="stat-k">扫描目标</div><div class="stat-v" data-k="total">0</div></div>
+          <div class="stat danger"><div class="stat-k">疑似暴露</div><div class="stat-v" data-k="exposed">0</div></div>
+          <div class="stat safe"><div class="stat-k">安全 / 不适用</div><div class="stat-v" data-k="safe">0</div></div>
+          <div class="stat"><div class="stat-k">不可达</div><div class="stat-v" data-k="down">0</div></div>
+        </div>
+
+        <div class="card flush">
+          <div class="table-wrap">
+            <table class="table" id="scanTable">
+              <thead><tr>
+                <th style="width:34%">目标</th><th style="width:16%">判定</th>
+                <th style="width:16%">Server</th><th style="width:14%">ASP.NET</th>
+                <th style="width:8%">状态</th><th style="width:8%">耗时</th>
+              </tr></thead>
+              <tbody id="scanBody">
+                <tr class="empty-row"><td colspan="6">还没有结果，填入目标后点「开始排查」</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="progress-bar"><i id="scanBar"></i></div>
+        </div>
+      </section>
+
+      <!-- ============ 验证 ============ -->
+      <section class="page" id="page-poc">
+        <div class="banner" id="pocBanner">
+          <div class="banner-ico">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="banner-body">
+            <div class="banner-t">尚未验证</div>
+            <div class="banner-s">选择验证模式并确认已获授权后开始</div>
+          </div>
+          <div class="banner-meta" id="pocMeta"></div>
+        </div>
+
+        <div class="grid-2 reverse">
+          <div class="card form-col">
+            <div class="card-head"><h2>验证配置</h2></div>
+            <div class="field">
+              <label>目标 URL</label>
+              <input id="pocTarget" class="input mono" placeholder="http://127.0.0.1:8080">
+            </div>
+            <div class="field">
+              <label>验证模式</label>
+              <div class="segment" id="modeSeg">
+                <button class="seg-item active" data-mode="marker">无害标记</button>
+                <button class="seg-item" data-mode="command">命令执行</button>
+              </div>
+              <span class="hint" id="modeHint">只回显主机名，不执行任何系统命令；对生产环境最安全</span>
+            </div>
+            <div class="field" id="cmdField" hidden>
+              <label>通道探针命令（可选）</label>
+              <input id="pocCmd" class="input mono" value="whoami" placeholder="whoami">
+              <span class="hint">只用于确认通道打通，填什么都能改；命中后在下方命令台执行<b>任意</b>命令，不必在这里写</span>
+            </div>
+            <div class="field">
+              <label>注入宿主页（可选）</label>
+              <input id="pocWinsxs" class="input mono" placeholder="注入宿主页，如 probe.aspx / Default.aspx">
+            </div>
+            <label class="checkline">
+              <input type="checkbox" id="pocAuth">
+              <span>我确认已获得该目标的书面测试授权</span>
+            </label>
+            <button class="btn btn-danger block" id="btnPoc" disabled>
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              发送验证请求
+            </button>
+          </div>
+
+          <div class="card flush trace-card">
+            <div class="card-head pad"><h2>探测轨迹</h2><span class="hint" id="pocCounter">未开始</span></div>
+            <div class="trace" id="pocTrace">
+              <div class="trace-empty">分层验证会依次检查路径穿越与代码注入两层，每层给出独立证据</div>
+            </div>
+            <div class="trace-foot">
+              <span>遍历 <b>46</b> 个组件名 · 命中即停</span>
+              <span>命中后可执行任意命令</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card flush">
+            <div class="card-head pad">
+              <h2>PoC 请求包</h2>
+              <button class="icon-btn" data-copy="reqText" title="复制">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="1.7"/></svg>
+              </button>
+            </div>
+            <pre class="code" id="reqText">等待验证…</pre>
+          </div>
+          <div class="card flush">
+            <div class="card-head pad">
+              <h2>PoC 响应包</h2>
+              <button class="icon-btn" data-copy="respText" title="复制">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="1.7"/></svg>
+              </button>
+            </div>
+            <pre class="code" id="respText">等待验证…</pre>
+          </div>
+        </div>
+
+        <div class="card flush console-card" id="consoleCard">
+          <div class="card-head pad">
+            <h2>命令执行台</h2>
+            <span class="pill down" id="consoleBadge">未就绪</span>
+            <span class="hint" id="consoleState">需先用命令模式验证成功</span>
+          </div>
+          <div class="console" id="consoleOut">
+            <div class="console-empty">验证命中后，这里就是一个可交互的命令通道——输入任意命令，输出原样回显</div>
+          </div>
+          <div class="console-input">
+            <span class="ps">PS&gt;</span>
+            <input id="cmdInput" class="input mono" spellcheck="false" placeholder="输入任意命令，回车执行（↑ ↓ 翻历史）" disabled>
+            <button class="btn sm btn-primary" id="btnRun" disabled>执行</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 主机 ============ -->
+      <section class="page" id="page-host">
+        <div class="banner" id="hostBanner">
+          <div class="banner-ico">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4" width="19" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <div class="banner-body">
+            <div class="banner-t">尚未核查</div>
+            <div class="banner-s">读取注册表与 System.Web.dll 文件版本，判断本机补丁状态</div>
+          </div>
+          <button class="btn btn-primary" id="btnHost">开始核查</button>
+        </div>
+
+        <div class="kv-grid" id="hostKv"></div>
+
+        <div class="card flush">
+          <div class="card-head pad"><h2>核查明细</h2></div>
+          <div class="table-wrap">
+            <table class="table" id="hostTable">
+              <thead><tr><th style="width:22%">项目</th><th style="width:16%">结果</th><th>说明</th></tr></thead>
+              <tbody id="hostBody"><tr class="empty-row"><td colspan="3">点击「开始核查」读取本机状态</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 日志 ============ -->
+      <section class="page" id="page-logs">
+        <div class="card">
+          <div class="card-head">
+            <h2>日志目录</h2>
+            <span class="hint">IIS W3C 日志（u_ex*.log）与 HTTPERR 均可</span>
+          </div>
+          <div class="grid-2 tight">
+            <div class="field">
+              <label>主日志目录</label>
+              <input id="logDir1" class="input mono" placeholder="C:\inetpub\logs\LogFiles">
+            </div>
+            <div class="field">
+              <label>第二目录（可选）</label>
+              <input id="logDir2" class="input mono" placeholder="C:\Windows\System32\LogFiles\HTTPERR">
+            </div>
+          </div>
+          <div class="row gap">
+            <button class="btn btn-primary" id="btnLogs">开始狩猎</button>
+            <button class="btn btn-ghost sm" id="btnLabLogs">填入实例日志</button>
+          </div>
+        </div>
+
+        <div class="stats" id="logStats">
+          <div class="stat"><div class="stat-k">文件</div><div class="stat-v" data-k="files">0</div></div>
+          <div class="stat"><div class="stat-k">记录</div><div class="stat-v" data-k="lines">0</div></div>
+          <div class="stat danger"><div class="stat-k">命中</div><div class="stat-v" data-k="hits">0</div></div>
+          <div class="stat warn"><div class="stat-k">高危</div><div class="stat-v" data-k="high">0</div></div>
+        </div>
+
+        <div class="card flush">
+          <div class="table-wrap tall">
+            <table class="table" id="logTable">
+              <thead><tr>
+                <th style="width:13%">时间</th><th style="width:11%">来源 IP</th>
+                <th style="width:6%">状态</th><th style="width:8%">级别</th>
+                <th style="width:31%">URI</th><th style="width:31%">命中规则</th>
+              </tr></thead>
+              <tbody id="logBody"><tr class="empty-row"><td colspan="6">还没有日志分析结果</td></tr></tbody>
+            </table>
+          </div>
+          <div class="progress-bar"><i id="logBar"></i></div>
+        </div>
+      </section>
+
+      <!-- ============ 报告 ============ -->
+      <section class="page" id="page-report">
+        <div class="stats" id="reportStats">
+          <div class="stat"><div class="stat-k">排查目标</div><div class="stat-v" data-k="scan">0</div></div>
+          <div class="stat"><div class="stat-k">PoC 结论</div><div class="stat-v sm" data-k="poc">未验证</div></div>
+          <div class="stat"><div class="stat-k">主机核查</div><div class="stat-v sm" data-k="host">未执行</div></div>
+          <div class="stat"><div class="stat-k">日志命中</div><div class="stat-v" data-k="logs">0</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>生成取证报告</h2></div>
+            <div class="field">
+              <label>输出目录</label>
+              <input id="outDir" class="input mono" value="">
+            </div>
+            <ul class="report-list">
+              <li><span>01</span>指纹结论：目标清单、判定依据、SERVER 与 ASP.NET 版本</li>
+              <li><span>02</span>PoC 原始请求包与响应报文全文，含命中组件名</li>
+              <li><span>03</span>主机补丁基线比对：System.Web.dll 版本与修复基线</li>
+              <li><span>04</span>日志命中明细、命中规则与客户端来源归因</li>
+            </ul>
+            <div class="row gap">
+              <button class="btn btn-primary" id="btnReport">生成报告并打开</button>
+              <button class="btn btn-ghost" id="btnOpenDir">打开输出目录</button>
+            </div>
+            <div class="report-done" id="reportDone" hidden>
+              <span class="dot ok"></span><span id="reportPath"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>权威情报源</h2></div>
+            <ul class="links">
+              <li><a href="https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748" target="_blank">MSRC 官方更新指南</a><span>补丁矩阵与 KB 对照</span></li>
+              <li><a href="https://www.slcyber.io/research/nemesiis-writeup" target="_blank">Searchlight Cyber 技术分析</a><span>三环链根因与完整 PoC</span></li>
+              <li><a href="https://www.vulncheck.com/blog/cve-2026-142748-nemesiis" target="_blank">VulnCheck 根因拆解</a><span>参数级复现与检测要点</span></li>
+              <li><a href="https://www.bitdefender.com/en-au/blog/businessinsights/technical-advisory-nemesiis-rce-in-iis-and-aspnet-framework-cve-2026-142748" target="_blank">Bitdefender 技术公告</a><span>在野利用时间线与 IOC</span></li>
+              <li><a href="https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/" target="_blank">Unit 42 威胁简报</a><span>狩猎查询与行为链</span></li>
+              <li><a href="https://nemesiis.org/" target="_blank">nemesiis.org</a><span>修复基线表与开源工具集</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <footer class="statusbar">
+      <span id="statusText">就绪</span>
+      <span class="sb-right">NemesIIS 应急检测台 v2.2 &nbsp;|&nbsp; 仅本机 127.0.0.1 · 结果不落盘 · 命令执行需授权</span>
+    </footer>
+  </main>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
