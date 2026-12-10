@@ -164,8 +164,8 @@ def execute(target, cmd, page="Default.aspx", timeout=25.0):
     """
     meta = {"page": page, "path": "", "code": 0}
     if is_builtin(cmd):
-        return (False, "「%s」是 cmd 内置命令，WScript.Shell.Exec 只能启动可执行文件，"
-                "执行它会返回 HTTP 500。改用 exe 形式，例如以 powershell 执行 Get-ChildItem 代替 dir。"
+        return (False, "「%s」是 cmd 内置命令，WScript.Shell.Exec 只能启动可执行文件，无法执行它。"
+                "改用 exe 形式，例如以 powershell 执行 Get-ChildItem 代替 dir。"
                 % cmd.split(" ", 1)[0], meta)
     try:
         code = build_code(cmd)
