@@ -1,5 +1,7 @@
 # NemesIIS 检测台
 
+**中文** · [English](README.en.md)
+
 **CVE-2026-142748** 的检测与验证工具。IIS + ASP.NET（.NET Framework）预认证远程代码执行，CVSS 3.1 9.8。
 
 一个本地 Web 界面的作业流水线：排查 → 验证 → 主机核查 → 日志狩猎 → 出报告。零第三方依赖，装个 Python 就能跑。
@@ -153,6 +155,16 @@ NemesIIS-Detector/
 - 需要目标站点存在可编译的 `.aspx` 宿主页
 - 命令执行身份是 IIS 应用程序池账号，权限受该账号约束
 - Windows PowerShell 下 `w3wp.exe` 启动 `vbc.exe` 会触发主流 EDR 的现成规则，这是行为本身的特征，不是工具的问题
+
+---
+
+## 更新记录
+
+**v2.2.1**
+
+- 修复命令执行台在「先分层验证、后执行命令」路径下的空指针：`state.poc` 为空时取 `state.poc.target` 抛异常，界面显示「已就绪」但点执行只返回 `Cannot read properties of null`。目标取值改为 `state.poc` → `state.chain` → 输入框三级回退。
+- 命令台、验证按钮不再用 `disabled` 静默拦截，改为点击后给出明确提示：未勾选授权、未完成验证、命令为空，各有对应文案。
+- 补充命令台执行边界：单条命令，不支持 `|` 管道（会破坏路径结构返回 404），不支持 `/` 正斜杠（需 `Chr(47)` 拼接），cmd 内置命令（`ver`、`set` 等）无法通过 `WScript.Shell.Exec` 直接执行。
 
 ---
 
