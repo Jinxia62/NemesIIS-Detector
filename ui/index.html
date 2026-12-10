@@ -159,7 +159,7 @@ https://web.example.local
               <input type="checkbox" id="pocAuth">
               <span>我确认已获得该目标的书面测试授权</span>
             </label>
-            <button class="btn btn-danger block" id="btnPoc" disabled>
+            <button class="btn btn-danger block" id="btnPoc" title="未勾选授权时会提示，不会静默无响应">
               <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               发送验证请求
             </button>
@@ -209,8 +209,8 @@ https://web.example.local
           </div>
           <div class="console-input">
             <span class="ps">PS&gt;</span>
-            <input id="cmdInput" class="input mono" spellcheck="false" placeholder="输入任意命令，回车执行（↑ ↓ 翻历史）" disabled>
-            <button class="btn sm btn-primary" id="btnRun" disabled>执行</button>
+            <input id="cmdInput" class="input mono" spellcheck="false" placeholder="输入任意命令，回车执行（↑ ↓ 翻历史）">
+            <button class="btn sm btn-primary" id="btnRun">执行</button>
           </div>
         </div>
       </section>
@@ -332,7 +332,7 @@ https://web.example.local
 
     <footer class="statusbar">
       <span id="statusText">就绪</span>
-      <span class="sb-right">NemesIIS 应急检测台 v2.2 &nbsp;|&nbsp; 仅本机 127.0.0.1 · 结果不落盘 · 命令执行需授权</span>
+      <span class="sb-right">NemesIIS 应急检测台 v2.2.1 &nbsp;|&nbsp; 仅本机 127.0.0.1 · 结果不落盘 · 命令执行需授权</span>
     </footer>
   </main>
 </div>
