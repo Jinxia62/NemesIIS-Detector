@@ -20,7 +20,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(BASE, "ui")
 sys.path.insert(0, BASE)
 
-from core import fingerprint, hostcheck, loghunt, payload as pl, report, chain, rce
+from core import fingerprint, hostcheck, loghunt, payload as pl, report, chain, rce, fixer, patchdb
 
 APP_NAME = "NemesIIS 检测平台"
 APP_VER = "2.0"
@@ -191,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
                 payload["host_text"] = text
                 payload["host_level"] = level
             return self._json(payload)
+        if path == "/api/repair/info":
+            return self.api_repair_info()
         return self._json({"ok": False, "error": "not found"}, 404)
 
     def do_HEAD(self):
@@ -219,6 +221,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_open()
         if path == "/api/lab":
             return self._json({"ok": True, "lab": lab_probe()})
+        if path == "/api/repair/detect":
+            return self.api_repair_detect()
+        if path == "/api/repair/fix":
+            return self.api_repair_fix()
+        if path == "/api/repair/verify":
+            return self.api_repair_verify()
+        if path == "/api/repair/info":
+            return self.api_repair_info()
         return self._json({"ok": False, "error": "not found"}, 404)
 
     def _serve_file(self, rel, page=""):
@@ -267,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 STATE["scan"] = list(results)
             demanded = sum(1 for r in results if r["verdict"] == "LIKELY_EXPOSED")
-            safe = sum(1 for r in results if r["verdict"] in ("PATCHED", "ASPNET_CORE"))
+            safe = sum(1 for r in results if r["verdict"] == "ASPNET_CORE")
             self._chunk({"event": "done", "stats": {
                 "total": len(results), "exposed": demanded,
                 "safe": safe, "down": len(results) - demanded - safe}})
@@ -525,6 +535,58 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": False, "error": "路径不存在"}, 400)
         threading.Thread(target=_open_path, args=(path,), daemon=True).start()
         return self._json({"ok": True})
+
+    # ---- 修复功能 API ----
+
+    def api_repair_detect(self):
+        """检测缺失补丁与配置风险。"""
+        try:
+            result = fixer.detect_missing_patches()
+            host_result = hostcheck.check_host()
+            result["host_verdict"] = host_result["verdict"]
+            result["host_verdict_text"] = hostcheck.VERDICT_TEXT[host_result["verdict"]][0]
+            result["host_rows"] = host_result["rows"]
+            result["sites"] = host_result.get("sites", [])
+            result["legacy_sites"] = host_result.get("legacy_sites", [])
+        except Exception as exc:
+            return self._json({"ok": False, "error": str(exc),
+                               "trace": traceback.format_exc()}, 500)
+        return self._json({"ok": True, "result": result})
+
+    def api_repair_fix(self):
+        """执行修复：配置加固 / 补丁安装 / 一键全部。"""
+        body = self._data
+        action = str(body.get("action", "all")).strip()
+        kb_ids = body.get("kb_ids", [])
+        msu_path = str(body.get("msu_path", "")).strip()
+        try:
+            result = fixer.full_repair(action=action, kb_ids=kb_ids or None,
+                                        msu_path=msu_path or None)
+        except Exception as exc:
+            return self._json({"ok": False, "error": str(exc),
+                               "trace": traceback.format_exc()}, 500)
+        with LOCK:
+            STATE["repair"] = result
+        return self._json({"ok": True, "result": result})
+
+    def api_repair_verify(self):
+        """修复后验证。"""
+        try:
+            result = fixer.verify_fix()
+        except Exception as exc:
+            return self._json({"ok": False, "error": str(exc)}, 500)
+        return self._json({"ok": True, "result": result})
+
+    def api_repair_info(self):
+        """返回补丁数据库概要（KB 清单、修复基线、下载源）。"""
+        return self._json({
+            "ok": True,
+            "summary": patchdb.summary(),
+            "kbs": {k: {kk: vv for kk, vv in v.items() if kk != "fixed_versions"}
+                     for k, v in patchdb.KB_DATABASE.items()},
+            "installers": patchdb.DOTNET_INSTALLERS,
+            "advisories": {"cn": patchdb.CN_ADVISORIES, "intl": patchdb.INTL_ADVISORIES},
+        })
 
 def pick_port(start=18765, tries=40):
     for p in range(start, start + tries):

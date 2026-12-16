@@ -107,8 +107,11 @@ def branch_for(version, os_build):
             return "3.5_s2016"
         return "3.5"
     if v[0] == 4:
+        # 26H2 为 build 26300 分支（基线 4.8.10011.0）；26H1 为 build 28000，仍走 4.8.1 基线
         if v[1] == 8 and v[2] >= 9000:
-            return "4.8.1_26h2" if os_build >= 26300 else "4.8.1"
+            if 26300 <= os_build < 28000:
+                return "4.8.1_26h2"
+            return "4.8.1"
         if v[1] == 8:
             return "4.8"
         if v[1] <= 7:
@@ -306,8 +309,10 @@ def check_host():
             reason += "；但 System.Web.dll 低于修复基线，一旦启用 IIS + ASP.NET 立即暴露，仍建议立即更新"
     elif verdict == "VULNERABLE_UNPATCHED":
         reason = "存在低于修复基线的 System.Web.dll 副本，且 IIS + ASP.NET 在位，可被单个请求利用"
+        if reboot:
+            reason += "；检测到待重启标记，补丁可能尚未落盘生效，请先重启服务器并回收 IIS 应用程序池后再复查"
     elif verdict == "PATCHED_PENDING_RESTART":
-        reason = "磁盘上已达标，但存在待重启标记；w3wp.exe 未重启会继续加载内存中的旧 System.Web.dll"
+        reason = "磁盘上已达标，但存在待重启标记；请重启服务器并回收 IIS 应用程序池，否则 w3wp.exe 会继续加载内存中的旧 System.Web.dll"
     elif verdict == "PATCHED":
         reason = "所有生效副本均达到修复基线，且无待重启标记"
     elif verdict == "NO_FIX_AVAILABLE_REVIEW":

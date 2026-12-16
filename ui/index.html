@@ -36,6 +36,9 @@
       <button class="step" data-page="report">
         <span class="no">05</span><span class="lb">报告</span>
       </button>
+      <button class="step" data-page="repair">
+        <span class="no">06</span><span class="lb">修复</span>
+      </button>
     </nav>
     <div class="bar-right">
       <div class="lab-chips" id="labChips"></div>
@@ -67,6 +70,7 @@ https://web.example.local
 198.51.100.20:8080"></textarea>
             <div class="row gap">
               <button class="btn btn-ghost sm" id="btnLabTargets">填入本地实例</button>
+              <button class="btn btn-ghost sm" id="btnLocalScan">本地直接检测</button>
               <button class="btn btn-ghost sm" id="btnClearTargets">清空</button>
             </div>
           </div>
@@ -97,8 +101,8 @@ https://web.example.local
 
         <div class="stats" id="scanStats">
           <div class="stat"><div class="stat-k">扫描目标</div><div class="stat-v" data-k="total">0</div></div>
-          <div class="stat danger"><div class="stat-k">疑似暴露</div><div class="stat-v" data-k="exposed">0</div></div>
-          <div class="stat safe"><div class="stat-k">安全 / 不适用</div><div class="stat-v" data-k="safe">0</div></div>
+          <div class="stat danger"><div class="stat-k">存在攻击面</div><div class="stat-v" data-k="exposed">0</div></div>
+          <div class="stat safe"><div class="stat-k">无攻击面 / 不适用</div><div class="stat-v" data-k="safe">0</div></div>
           <div class="stat"><div class="stat-k">不可达</div><div class="stat-v" data-k="down">0</div></div>
         </div>
 
@@ -106,12 +110,12 @@ https://web.example.local
           <div class="table-wrap">
             <table class="table" id="scanTable">
               <thead><tr>
-                <th style="width:34%">目标</th><th style="width:16%">判定</th>
-                <th style="width:16%">Server</th><th style="width:14%">ASP.NET</th>
-                <th style="width:8%">状态</th><th style="width:8%">耗时</th>
+                <th style="width:30%">目标</th><th style="width:14%">判定</th>
+                <th style="width:15%">Server</th><th style="width:13%">ASP.NET</th>
+                <th style="width:8%">状态</th><th style="width:8%">耗时</th><th style="width:12%">操作</th>
               </tr></thead>
               <tbody id="scanBody">
-                <tr class="empty-row"><td colspan="6">还没有结果，填入目标后点「开始排查」</td></tr>
+                <tr class="empty-row"><td colspan="7">还没有结果，填入目标后点「开始排查」</td></tr>
               </tbody>
             </table>
           </div>
@@ -328,11 +332,113 @@ https://web.example.local
         </div>
       </section>
 
-    </div>
+      <section class="page" id="page-repair">
+        <div class="banner" id="repairBanner">
+          <div class="banner-ico">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2.4-.6-.6-2.4 2.8-2.8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="banner-body">
+            <div class="banner-t">漏洞修复中心</div>
+            <div class="banner-s">配置加固（立即生效） + 补丁安装（根本修复） + 修复验证</div>
+          </div>
+          <button class="btn btn-primary" id="btnRepairDetect">检测修复需求</button>
+        </div>
+
+        <div class="grid-2">
+          <!-- 修复需求检测 -->
+          <div class="card">
+            <div class="card-head">
+              <h2>本机状态与修复需求</h2>
+              <span class="hint" id="repairDetectHint">点击「检测修复需求」开始</span>
+            </div>
+            <div id="repairDetectBody">
+              <div class="empty-tip">尚未检测。点击上方按钮检测本机 .NET Framework 补丁状态与 IIS 站点配置风险。</div>
+            </div>
+          </div>
+
+          <!-- 修复操作 -->
+          <div class="card">
+            <div class="card-head"><h2>修复操作</h2></div>
+            <div class="repair-actions">
+              <div class="repair-action">
+                <div class="repair-action-head">
+                  <span class="repair-ico cfg">
+                    <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  </span>
+                  <div>
+                    <div class="repair-action-title">配置加固（立即生效）</div>
+                    <div class="repair-action-desc">web.config 三板斧：targetFramework ≥ 4.6.2、debug=false、cookieless=UseCookies</div>
+                  </div>
+                </div>
+                <button class="btn btn-ghost sm" id="btnFixConfig">执行配置加固</button>
+              </div>
+
+              <div class="repair-action">
+                <div class="repair-action-head">
+                  <span class="repair-ico patch">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+                  </span>
+                  <div>
+                    <div class="repair-action-title">补丁安装（根本修复）</div>
+                    <div class="repair-action-desc">通过 Windows Update Agent 自动下载安装微软官方 .NET Framework 安全更新（需以管理员身份运行；Windows Update 搜不到更新时请用下方下载源手动安装并重启）</div>
+                  </div>
+                </div>
+                <button class="btn btn-ghost sm" id="btnFixPatch">安装缺失补丁</button>
+              </div>
+
+              <div class="repair-action">
+                <div class="repair-action-head">
+                  <span class="repair-ico all">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                  <div>
+                    <div class="repair-action-title">一键修复（推荐）</div>
+                    <div class="repair-action-desc">配置加固 + 补丁安装 + 自动验证，一次到位</div>
+                  </div>
+                </div>
+                <button class="btn btn-primary sm" id="btnFixAll">一键修复全部</button>
+              </div>
+            </div>
+
+            <div class="repair-log" id="repairLog">
+              <div class="empty-tip">修复日志将在此显示</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 补丁下载源与情报 -->
+        <div class="grid-2">
+          <div class="card flush">
+            <div class="card-head pad">
+              <h2>官方补丁下载源</h2>
+              <span class="hint">Microsoft Update Catalog 官方离线包</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table" id="kbTable">
+                <thead><tr><th>KB 编号</th><th>适用系统</th><th>.NET 分支</th><th>操作</th></tr></thead>
+                <tbody id="kbBody">
+                  <tr class="empty-row"><td colspan="4">点击「检测修复需求」后显示匹配的补丁包</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card flush">
+            <div class="card-head pad"><h2>安全通告与修复指引</h2></div>
+            <ul class="links" id="advisoryLinks">
+              <li><a href="https://learn.microsoft.com/zh-cn/dotnet/framework/release-notes/2026/12-08-december-cumulative-update" target="_blank">Microsoft Learn — 2026-12 累积更新</a><span>官方修复版本矩阵</span></li>
+              <li><a href="https://www.huaweicloud.com/notice/20261210160412631.html" target="_blank">华为云 — 漏洞预警</a><span>国内云厂商修复指引</span></li>
+              <li><a href="https://it.shanghaitech.edu.cn/2026/1210/c8406a1130646/page.htm" target="_blank">上海科技大学 — 风险预警</a><span>漏洞成因与影响版本</span></li>
+              <li><a href="https://xxb.shnu.edu.cn/2d/31/c32489a863537/page.htm" target="_blank">上海师范大学 — 风险提示</a><span>升级修复方案</span></li>
+              <li><a href="https://blog.qualys.com/vulnerabilities-threat-research/2026/12/09/nemesiis-cve-2026-142748-find-and-fix-exploited-asp-net-servers-now" target="_blank">Qualys — 修复指南</a><span>国际厂商修复建议</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
     <footer class="statusbar">
       <span id="statusText">就绪</span>
-      <span class="sb-right">NemesIIS 应急检测台 v2.2.2 &nbsp;|&nbsp; 仅本机 127.0.0.1 · 结果不落盘 · 命令执行需授权</span>
+      <span class="sb-right">NemesIIS 应急检测台 v2.3.0 &nbsp;|&nbsp; 仅本机 127.0.0.1 · 结果不落盘 · 命令执行需授权</span>
     </footer>
   </main>
 </div>

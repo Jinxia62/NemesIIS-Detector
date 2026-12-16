@@ -27,12 +27,17 @@
     host: ["主机核查", "读取注册表与 System.Web.dll 文件版本，判断补丁是否到位"],
     logs: ["日志狩猎", "解析 IIS W3C 与 HTTPERR 日志，回溯利用痕迹"],
     report: ["取证报告", "汇总四路结果，生成可归档的 HTML 报告"],
+    repair: ["漏洞修复", "配置加固 + 微软官方补丁安装 + 修复验证"],
   };
 
   const VERDICT = {
-    LIKELY_EXPOSED: ["hot", "疑似暴露"],
-    PATCHED: ["safe", "已修复"],
-    ASPNET_CORE: ["core", "ASP.NET Core"],
+    LIKELY_EXPOSED: ["hot", "存在攻击面"],
+    POSSIBLE_ASPNET: ["hot", "存在 ASP.NET"],
+    PATCHED: ["safe", "无攻击面"],
+    ASPNET_CORE: ["core", "不受影响"],
+    IIS_ONLY: ["safe", "无攻击面"],
+    NOT_DETECTED: ["safe", "无攻击面"],
+    BLOCKED: ["down", "被拦截"],
     UNREACHABLE: ["down", "不可达"],
     UNKNOWN: ["down", "未知"],
   };
@@ -86,8 +91,8 @@
         state.scan = d.scan;
         $("#scanBody").innerHTML = "";
         d.scan.forEach(scanRow);
-        const exp = d.scan.filter((r) => r.verdict === "LIKELY_EXPOSED").length;
-        const safe = d.scan.filter((r) => ["PATCHED", "ASPNET_CORE"].includes(r.verdict)).length;
+        const exp = d.scan.filter((r) => ["LIKELY_EXPOSED", "POSSIBLE_ASPNET"].includes(r.verdict)).length;
+        const safe = d.scan.filter((r) => ["PATCHED", "ASPNET_CORE", "IIS_ONLY", "NOT_DETECTED"].includes(r.verdict)).length;
         stat("#scanStats", "total", d.scan.length);
         stat("#scanStats", "exposed", exp);
         stat("#scanStats", "safe", safe);
@@ -287,11 +292,20 @@
     } catch (e) {  }
   }
 
+  function verifyTarget(target) {
+    // 从排查结果带入验证页，自动勾选授权由用户确认，避免误操作。
+    $("#pocTarget").value = target || "";
+    goto("poc");
+    toast("已带入目标，确认授权后即可验证", "ok");
+    $("#pocAuth").focus();
+  }
+
   function scanRow(row) {
     const [cls, label] = VERDICT[row.verdict] || VERDICT.UNKNOWN;
     const asp = row.aspnet_version && row.aspnet_version !== "-"
       ? row.aspnet_version
       : (row.runtime && row.runtime !== "-" ? row.runtime : "-");
+    const hit = ["LIKELY_EXPOSED", "POSSIBLE_ASPNET"].includes(row.verdict);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="cell-target">${esc(row.target)}</td>
@@ -299,9 +313,56 @@
       <td class="mono">${esc(row.server || "-")}</td>
       <td class="mono">${esc(asp)}</td>
       <td class="num">${row.status == null ? "-" : row.status}</td>
-      <td class="num">${row.elapsed == null ? "-" : Number(row.elapsed).toFixed(2) + "s"}</td>`;
+      <td class="num">${row.elapsed == null ? "-" : Number(row.elapsed).toFixed(2) + "s"}</td>
+      <td>${hit ? '<button class="btn btn-ghost sm row-verify">去验证 ›</button>' : '<span class="muted">—</span>'}</td>`;
     tr.title = row.note || "";
+    const vb = tr.querySelector(".row-verify");
+    if (vb) vb.addEventListener("click", () => verifyTarget(row.target));
     $("#scanBody").appendChild(tr);
+  }
+
+  async function doLocalScan() {
+    if (state.busy) return;
+    state.busy = true;
+    status("正在扫描本机…");
+    $("#scanBody").innerHTML = "";
+    $$("#scanStats .stat-v").forEach((el) => { el.dataset.v = "0"; el.textContent = "0"; });
+    try {
+      const data = await api("/api/host");
+      const r = data.result;
+      state.host = r;
+      const verdict = data.verdict_text || r.verdict;
+      const level = data.level || "warn";
+      const osLabel = (r.os && r.os.label) || "本机";
+      const dotnetVers = (r.copies || [])
+        .filter((c) => c.kind === "framework")
+        .map((c) => c.version.join(".")).join(", ") || "-";
+      const row = {
+        target: "localhost（本机 " + osLabel + "）",
+        verdict: level === "ok" ? "PATCHED" : level === "bad" ? "LIKELY_EXPOSED" : "UNKNOWN",
+        server: "IIS " + (r.iis ? "已安装" : "未安装"),
+        aspnet_version: dotnetVers,
+        status: "—",
+        elapsed: 0,
+        note: verdict,
+      };
+      state.scan = [row];
+      scanRow(row);
+      stat("#scanStats", "total", 1);
+      stat("#scanStats", "exposed", level === "bad" ? 1 : 0);
+      stat("#scanStats", "safe", level === "ok" ? 1 : 0);
+      stat("#scanStats", "down", 0);
+      $("#scanBar").style.width = "100%";
+      toast("本机检测完成：" + verdict);
+      status("本机检测完成：" + verdict);
+      renderHost({ result: r, verdict_text: data.verdict_text, level: data.level });
+      $("#btnHost").textContent = "重新核查";
+    } catch (e) {
+      toast("本机检测失败：" + e.message, "err");
+      status("检测失败");
+    } finally {
+      state.busy = false;
+    }
   }
 
   async function doScan() {
@@ -330,7 +391,7 @@
         if (ev.event === "row") {
           state.scan.push(ev.row);
           scanRow(ev.row);
-          const exp = state.scan.filter((r) => r.verdict === "LIKELY_EXPOSED").length;
+          const exp = state.scan.filter((r) => ["LIKELY_EXPOSED", "POSSIBLE_ASPNET"].includes(r.verdict)).length;
           stat("#scanStats", "total", state.scan.length);
           stat("#scanStats", "exposed", exp);
           $("#scanBar").style.width = (ev.idx / ev.total * 100) + "%";
@@ -340,8 +401,14 @@
           stat("#scanStats", "safe", ev.stats.safe);
           stat("#scanStats", "down", ev.stats.down);
           $("#scanBar").style.width = "100%";
-          status(`排查完成：${ev.stats.total} 个目标，${ev.stats.exposed} 个疑似暴露`);
-          toast(`排查完成，${ev.stats.exposed} 个目标疑似暴露`, ev.stats.exposed ? "warn" : "ok");
+          status(`排查完成：${ev.stats.total} 个目标，${ev.stats.exposed} 个存在攻击面`);
+          toast(`排查完成，${ev.stats.exposed} 个目标存在攻击面`, ev.stats.exposed ? "warn" : "ok");
+          // 流水线联动：把第一个存在攻击面的目标带入验证页
+          const firstHit = state.scan.find((r) => ["LIKELY_EXPOSED", "POSSIBLE_ASPNET"].includes(r.verdict));
+          if (firstHit && !$("#pocTarget").value.trim()) {
+            $("#pocTarget").value = firstHit.target;
+            toast("已将首个命中目标带入验证页，切到「验证」即可继续", "ok");
+          }
         }
       });
     } catch (e) {
@@ -749,6 +816,205 @@
     }
   }
 
+  // ---- 修复功能 ----
+
+  function repairLog(text, kind) {
+    const box = $("#repairLog");
+    const empty = box.querySelector(".empty-tip");
+    if (empty) empty.remove();
+    const row = document.createElement("div");
+    row.className = "repair-log-row " + (kind || "");
+    row.innerHTML = `<span class="repair-log-time">${new Date().toLocaleTimeString()}</span><span>${esc(text)}</span>`;
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function doRepairDetect() {
+    const btn = $("#btnRepairDetect");
+    btn.disabled = true;
+    btn.textContent = "检测中…";
+    status("正在检测修复需求…");
+    try {
+      const data = await api("/api/repair/detect");
+      const r = data.result;
+      renderRepairDetect(r);
+      renderKbTable(r);
+      repairLog("检测完成：发现 " + r.unpatched_branches.length + " 个未修复分支", "info");
+      if (r.kb_note) repairLog("补丁匹配提示：" + r.kb_note, "warn");
+      toast("修复需求检测完成");
+    } catch (e) {
+      toast("检测失败：" + e.message, "err");
+      repairLog("检测失败：" + e.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "重新检测";
+    }
+  }
+
+  function renderRepairDetect(r) {
+    const box = $("#repairDetectBody");
+    let html = "";
+
+    // OS 信息
+    html += `<div class="kv-row"><span class="kv-k">操作系统</span><span class="kv-v">${esc(r.os.label || "-")}</span></div>`;
+    html += `<div class="kv-row"><span class="kv-k">补丁族</span><span class="kv-v">${esc(r.os_family || "未知")}</span></div>`;
+
+    // 主机判定
+    const lv = r.host_verdict === "VULNERABLE_UNPATCHED" ? "bad" :
+               (r.host_verdict === "PATCHED" ? "ok" : "warn");
+    html += `<div class="kv-row"><span class="kv-k">当前状态</span><span class="kv-v"><span class="tag tag-${lv === 'ok' ? 'safe' : lv === 'bad' ? 'hot' : 'warn'}">${esc(r.host_verdict_text)}</span></span></div>`;
+
+    // 未修复分支
+    if (r.unpatched_branches.length > 0) {
+      html += `<div class="kv-row"><span class="kv-k">未修复分支</span><span class="kv-v">`;
+      r.unpatched_branches.forEach((b) => {
+        html += `<span class="pill down">${esc(b)}</span> `;
+      });
+      html += `</span></div>`;
+    }
+    if (r.patched_branches.length > 0) {
+      html += `<div class="kv-row"><span class="kv-k">已修复分支</span><span class="kv-v">`;
+      r.patched_branches.forEach((b) => {
+        html += `<span class="pill ok">${esc(b)}</span> `;
+      });
+      html += `</span></div>`;
+    }
+
+    // 需要安装的 KB
+    if (r.required_kbs && r.required_kbs.length > 0) {
+      html += `<div class="kv-row"><span class="kv-k">推荐补丁</span><span class="kv-v">`;
+      r.required_kbs.forEach((k) => {
+        html += `<b>${esc(k.id)}</b>（${esc(k.info.dotnet_label)}） `;
+      });
+      html += `</span></div>`;
+    }
+
+    if (r.kb_note) {
+      html += `<div class="kv-row"><span class="kv-k">补丁匹配</span><span class="kv-v" style="color:var(--warn)">${esc(r.kb_note)}</span></div>`;
+    }
+
+    // 风险站点
+    if (r.legacy_sites && r.legacy_sites.length > 0) {
+      html += `<div class="kv-row"><span class="kv-k">风险站点</span><span class="kv-v">`;
+      r.legacy_sites.forEach((s) => {
+        html += `<span class="pill down">${esc(s)}</span> `;
+      });
+      html += `（targetFramework < 4.6.2 或未设置）</span></div>`;
+    }
+
+    box.innerHTML = html;
+  }
+
+  function renderKbTable(r) {
+    const body = $("#kbBody");
+    if (!r.all_kbs || Object.keys(r.all_kbs).length === 0) {
+      body.innerHTML = `<tr class="empty-row"><td colspan="4">当前操作系统版本未匹配到已知补丁包，请手动前往 Microsoft Update Catalog 搜索</td></tr>`;
+      return;
+    }
+    body.innerHTML = "";
+    const required_ids = (r.required_kbs || []).map((k) => k.id);
+    Object.entries(r.all_kbs).forEach(([id, kb]) => {
+      const isRequired = required_ids.includes(id);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><b>${esc(id)}</b>${isRequired ? ' <span class="pill down">推荐</span>' : ""}</td>
+        <td>${esc(kb.os_label)}</td>
+        <td>${esc(kb.dotnet_label)}</td>
+        <td><a href="${esc(kb.catalog_url)}" target="_blank" class="btn btn-ghost sm">下载</a></td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  async function doFixConfig() {
+    const btn = $("#btnFixConfig");
+    btn.disabled = true;
+    btn.textContent = "加固中…";
+    repairLog("开始配置加固…", "info");
+    try {
+      const data = await api("/api/repair/fix", { action: "config" });
+      const steps = data.result.steps || [];
+      steps.forEach((s) => {
+        repairLog(`${s.step}: ${s.detail}`, s.ok ? "ok" : "warn");
+        if (s.sites) {
+          s.sites.forEach((site) => {
+            repairLog(`  [${site.site}] ${site.ok ? "已加固" : "跳过"}: ${(site.changes || []).join("; ")}`, site.ok ? "ok" : "warn");
+          });
+        }
+      });
+      toast("配置加固完成");
+    } catch (e) {
+      repairLog("配置加固失败：" + e.message, "err");
+      toast("配置加固失败：" + e.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "执行配置加固";
+    }
+  }
+
+  async function doFixPatch() {
+    const btn = $("#btnFixPatch");
+    btn.disabled = true;
+    btn.textContent = "安装中…（可能需要数分钟）";
+    repairLog("开始补丁安装（通过 Windows Update Agent）…", "info");
+    repairLog("注意：补丁安装需要管理员权限，且下载可能需要数分钟", "info");
+    repairLog("如 Windows Update 搜不到更新（例如 Win10 22H2 家庭版已停止服务），请用下方『下载』手动安装 MSU 并重启", "info");
+    try {
+      const data = await api("/api/repair/fix", { action: "patch" });
+      const steps = data.result.steps || [];
+      steps.forEach((s) => {
+        repairLog(`${s.step}: ${s.detail}`, s.ok ? "ok" : "warn");
+      });
+      toast("补丁安装流程已完成");
+    } catch (e) {
+      repairLog("补丁安装失败：" + e.message, "err");
+      toast("补丁安装失败：" + e.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "安装缺失补丁";
+    }
+  }
+
+  async function doFixAll() {
+    const btn = $("#btnFixAll");
+    btn.disabled = true;
+    btn.textContent = "修复中…";
+    repairLog("开始一键修复（配置加固 + 补丁安装 + 验证）…", "info");
+    try {
+      const data = await api("/api/repair/fix", { action: "all" });
+      const steps = data.result.steps || [];
+      steps.forEach((s) => {
+        repairLog(`${s.step}: ${s.detail}`, s.ok ? "ok" : "warn");
+        if (s.sites) {
+          s.sites.forEach((site) => {
+            repairLog(`  [${site.site}] ${site.ok ? "已加固" : "跳过"}`, site.ok ? "ok" : "warn");
+          });
+        }
+        if (s.verify) {
+          repairLog(`  验证结论: ${s.verify.message}`, s.verify.level === "ok" ? "ok" : "warn");
+        }
+      });
+      toast("一键修复流程完成");
+      doRepairDetect();
+    } catch (e) {
+      repairLog("修复失败：" + e.message, "err");
+      toast("修复失败：" + e.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "一键修复全部";
+    }
+  }
+
+  async function doRepairVerify() {
+    try {
+      const data = await api("/api/repair/verify");
+      const r = data.result;
+      repairLog(`修复验证: ${r.message}`, r.level === "ok" ? "ok" : "warn");
+    } catch (e) {
+      repairLog("验证失败：" + e.message, "err");
+    }
+  }
+
   function bind() {
     $("#nav").addEventListener("click", (e) => {
       const b = e.target.closest(".step");
@@ -770,6 +1036,7 @@
       }
       toast("已填入在线实例");
     });
+    $("#btnLocalScan").addEventListener("click", doLocalScan);
     $("#btnScan").addEventListener("click", doScan);
 
     $("#pocAuth").addEventListener("change", (e) => {
@@ -820,6 +1087,11 @@
       const p = $("#outDir").value.trim();
       try { await api("/api/open", { path: p }); } catch (e) { toast(e.message, "err"); }
     });
+
+    $("#btnRepairDetect").addEventListener("click", doRepairDetect);
+    $("#btnFixConfig").addEventListener("click", doFixConfig);
+    $("#btnFixPatch").addEventListener("click", doFixPatch);
+    $("#btnFixAll").addEventListener("click", doFixAll);
 
     $$("[data-copy]").forEach((b) => {
       b.addEventListener("click", () => {

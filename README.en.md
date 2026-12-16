@@ -38,7 +38,7 @@ All three preconditions must hold:
 
 ## Features
 
-- **Batch recon**: concurrent fingerprinting, classified into "likely exposed / patched / ASP.NET Core (not affected)"
+- **Batch recon**: concurrent fingerprinting, classified into "likely exposed (IIS + ASP.NET) / IIS only / ASP.NET Core (not affected)". Remote probing only inspects response headers and **cannot determine patch status**; re-scanning after patching will still show exposure. Use host check / fix verification for patch status
 - **Layered verification**: L2 path traversal and L3 code injection each produce independent evidence; neither layer can report success on its own
 - **Command console**: once verified, an interactive channel that echoes arbitrary command output verbatim
 - **Host check**: compares local `System.Web.dll` version against the fix baseline and inspects the site's `debug` setting

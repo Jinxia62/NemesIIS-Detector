@@ -5,8 +5,8 @@ import re
 from .payload import build_request, send_raw, parse_response, header_value
 
 VERDICTS = {
-    "LIKELY_EXPOSED": ("疑似暴露", "ASP.NET(.NET Framework) 在该地址响应，需按未打补丁对待"),
-    "POSSIBLE_ASPNET": ("可能为 ASP.NET", "有弱 ASP.NET 特征但无 IIS 提示，可能位于 WAF/代理之后"),
+    "LIKELY_EXPOSED": ("存在攻击面", "ASP.NET(.NET Framework) 在该地址响应，攻击面成立；远程无法判定补丁版本，是否已修复以「主机核查」/「修复验证」为准"),
+    "POSSIBLE_ASPNET": ("存在 ASP.NET", "有弱 ASP.NET 特征但无 IIS 提示，可能位于 WAF/代理之后；远程无法判定补丁版本，是否已修复以「主机核查」/「修复验证」为准"),
     "ASPNET_CORE": ("ASP.NET Core", "ASP.NET Core / .NET 5+ 不受 CVE-2026-142748 影响"),
     "IIS_ONLY": ("仅 IIS", "IIS 在响应但该路径未出现 ASP.NET 特征，其它路径可能不同"),
     "NOT_DETECTED": ("未识别", "未见 IIS 或 ASP.NET 特征"),
